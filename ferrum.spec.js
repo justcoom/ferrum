@@ -78,3 +78,21 @@ test('TinyCLIP на реальном фото онлайн и офлайн',asyn
  await p.click('form .primary')
  await expect(p.locator('main h2').first()).toContainText('319.2 ккал')
 })
+test('Повтор после обрыва загрузки',async({page:p,context})=>{
+ test.skip(!process.env.TEST_PIZZA)
+ let failedURL,recovered=false
+ await context.route('**/ai/*.bin',async route=>{
+  const url=route.request().url()
+  if(!failedURL){failedURL=url;return route.abort()}
+  if(failedURL===url)recovered=true
+  return route.continue()
+ })
+ await p.goto('.')
+ await p.click('[data-act="page:1"]')
+ await p.click('[data-act="meal"]')
+ await p.locator('dialog [type=file]').setInputFiles(process.env.TEST_PIZZA)
+ await expect(p.locator('#picture img')).toBeVisible()
+ await p.click('#analysis>button')
+ await expect(p.locator('#analysis div button').first()).toContainText('Пицца',{timeout:9000})
+ expect(recovered).toBe(true)
+})

@@ -28,7 +28,7 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  let photo=m?.photo||'',serial=0
  modal('Приём пищи',field('Что в блюде?','name',m?.name)+
  '<div id="picture"></div><label class="file">＋ Фото блюда<input type="file" accept="image/*"></label>'+
- '<section id="analysis"><small>Фото остаётся на устройстве. Первый анализ фото требует загрузки модели (~20 МБ). Состав можно указать через запятую с весом в граммах.</small><button type="button">Распознать КБЖУ</button><p role="status"></p><div></div></section><output></output><div id="parts"></div>'+button('part','＋ Добавить ингредиент')+
+ '<section id="analysis"><small>Фото остаётся на устройстве. Первый анализ фото требует загрузки модели (~10 МБ). Состав можно указать через запятую с весом в граммах.</small><button type="button">Распознать КБЖУ</button><p role="status"></p><div></div></section><output></output><div id="parts"></div>'+button('part','＋ Добавить ингредиент')+
  '<div id="manual">На всю порцию'+nutrients(m,'')+'</div>'+
  (i!=null?button('erase:'+i,'Удалить запись'):''),v=>{
  const parts=read()

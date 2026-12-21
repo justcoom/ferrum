@@ -3,7 +3,7 @@ import json, onnx, numpy as np, onnxruntime as ort
 from tokenizers import Tokenizer
 from pathlib import Path
 src='.ai/tiny.onnx'
-onnx.utils.extract_model(src,'public/ai/vision.onnx',['pixel_values'],['image_embeds'])
+onnx.utils.extract_model(src,'model/vision.onnx',['pixel_values'],['image_embeds'])
 onnx.utils.extract_model(src,'.ai/words.onnx',['input_ids','attention_mask'],['text_embeds'])
 tok=Tokenizer.from_file('.ai/tiny.json')
 tok.enable_padding()
@@ -15,9 +15,9 @@ def encode(template):
  return model.run(None,dict(input_ids=np.array([x.ids for x in batch]),attention_mask=np.array([x.attention_mask for x in batch])))[0]
 v=sum(encode(t) for t in ['a photo of {}','a close up photo of {}','{}'])
 v/=np.linalg.norm(v,axis=1,keepdims=True)
-v.astype('<f4').tofile('public/ai/labels.bin')
+v.astype('<f4').tofile('model/labels.bin')
 # Browser WASM lacks ConvInteger. Keep original scales, center operands in float.
-path='public/ai/vision.onnx'
+path='model/vision.onnx'
 model=onnx.load(path)
 nodes=[]
 for node in model.graph.node:

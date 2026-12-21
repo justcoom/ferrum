@@ -1,42 +1,52 @@
 import loader from "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url"
 import * as ort from 'onnxruntime-web/wasm'
-import wasm from './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url'
+import files from 'virtual:vision-assets'
 
 ort.env.wasm.numThreads=1
 let ready
 async function load(base){
- let received=0,last=0
- function progress(n){
-  received+=n
-  if(Date.now()-last>300){
-   self.postMessage({received})
-   last=Date.now()
-  }
- }
- async function bytes(path){
-  const url=new URL(path,base).href
-  const cache=await caches.open('ferrum-vision-v1').catch(()=>null)
+ const cache=await caches.open('ferrum-vision-v2').catch(()=>null)
+ const total=files.flatMap(x=>x.chunks).reduce((s,c)=>s+c.size,0)
+ let received=0
+ async function chunk({fileName,size}){
+  const url=new URL(fileName,base).href
   const saved=await cache?.match(url)
   if(saved){
-   const buf=await saved.arrayBuffer()
-   progress(buf.byteLength)
-   return buf
+   const data=await saved.arrayBuffer()
+   if(data.byteLength===size)return data
   }
-  const response=await fetch(url)
-  if(!response.ok)throw Error('download')
-  const reader=response.body.getReader(),chunks=[]
-  while(true){
-   const {done,value}=await reader.read()
-   if(done)break
-   chunks.push(value)
-   progress(value.byteLength)
+  for(let attempt=0;attempt<4;attempt++){
+   const ctrl=new AbortController()
+   const timer=setTimeout(()=>ctrl.abort(),110000)
+   try{
+    const res=await fetch(url,{signal:ctrl.signal})
+    if(!res.ok)throw Error('download')
+    const data=await res.arrayBuffer()
+    if(data.byteLength!==size)throw Error('size')
+    await cache?.put(url,new Response(data)).catch(()=>{})
+    return data
+   }catch(err){
+    if(attempt===3||!navigator.onLine)throw err
+    await new Promise(r=>setTimeout(r,1000*(attempt+1)))
+   }finally{clearTimeout(timer)}
   }
-  const buf=await new Blob(chunks).arrayBuffer()
-  if(buf.byteLength<100000)throw Error('file')
-  await cache?.put(url,new Response(buf)).catch(()=>{})
-  return buf
  }
- const [binary,model,labels]=await Promise.all([bytes(wasm),bytes('ai/vision.onnx'),bytes('ai/labels.bin')])
+ const pending=files.flatMap(file=>file.chunks)
+ async function next(){
+  while(pending.length){
+   const part=pending.shift()
+   part.data=await chunk(part)
+   received+=part.size
+   self.postMessage({received,total})
+  }
+ }
+ await Promise.all([next(),next(),next()])
+ const [binary,model,labels]=await Promise.all(files.map(async file=>{
+  const stream=new Blob(file.chunks.map(c=>c.data)).stream().pipeThrough(new DecompressionStream('gzip'))
+  const result=await new Response(stream).arrayBuffer()
+  if(result.byteLength!==file.size)throw Error('incomplete')
+  return result
+ }))
  self.postMessage({loading:true})
  ort.env.wasm.wasmPaths={mjs:new URL(loader,base).href};ort.env.wasm.wasmBinary=binary
  const session=await ort.InferenceSession.create(model,{executionProviders:['wasm']})

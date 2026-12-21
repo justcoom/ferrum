@@ -70,7 +70,7 @@ export function attachAssistant({form,getPhoto,apply}){
   }
   run.disabled=true
   const status=document.createElement('p')
-  status.textContent='Запускаю модель на устройстве… При первом запуске загружается около 20 МБ.'
+  status.textContent='Запускаю модель на устройстве… При первом запуске загружается около 10 МБ.'
   choices.append(status)
   function stop(){
    worker?.terminate();worker=null
@@ -93,7 +93,7 @@ export function attachAssistant({form,getPhoto,apply}){
     if(data.received||data.loading){
      clearTimeout(timeout)
      timeout=setTimeout(fail,300000)
-     status.textContent=data.loading?'Анализирую фото…':'Загрузка модели · '+(data.received/1e6).toFixed(1)+' из 20,2 МБ. Оставьте окно открытым.'
+     status.textContent=data.loading?'Анализирую фото…':'Загрузка модели · '+(data.received/1e6).toFixed(1)+' из '+(data.total/1e6).toFixed(1)+' МБ. Оставьте окно открытым.'
      return
     }
     stop()
