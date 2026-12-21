@@ -1,7 +1,7 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;--ivory:#f4e7d6;--line:#827264;--red:#8d1724;background:#090808;color:var(--ivory);font:17px Oswald,sans-serif}
 body{margin:auto;max-width:490px;background:linear-gradient(120deg,#211d1a,#100f0e 65%);min-height:100dvh;padding-bottom:calc(95px + env(safe-area-inset-bottom))}
-header{aspect-ratio:1.53;background:linear-gradient(transparent 88%,#191615),url(/ferrum.png) center 3.4%/100% auto no-repeat}
+header{aspect-ratio:1.53;background:linear-gradient(transparent 88%,#191615),url(/ferrum.jpg) center 3.4%/100% auto no-repeat}
 main{padding:0 4%}
 button,.file{display:block;width:100%;margin:10px 0;padding:10px 6px;background:linear-gradient(130deg,#302b28,#211e1c);color:inherit;border:1px solid var(--line);font:inherit;text-transform:uppercase;cursor:pointer;min-height:46px;border-radius:5px;text-align:center;touch-action:manipulation;overflow-wrap:anywhere}
 button:active{filter:brightness(1.6)}

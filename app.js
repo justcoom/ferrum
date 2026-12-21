@@ -127,3 +127,9 @@ get('ferrum').then(d=>{data=d??{version:1,days:{},food:{}};render()}).catch(()=>
 function recentMeals(){
  return [...new Set(Object.keys(data.food).sort().reverse().flatMap(d=>data.food[d].slice().reverse().map(m=>JSON.stringify(m))))].slice(0,5).map(s=>JSON.parse(s))
 }
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+ const base = import.meta.env.BASE_URL
+ navigator.serviceWorker.register(base + 'sw.js', {scope:base})
+   .catch(() => notify('Офлайн-режим пока недоступен'))
+}
