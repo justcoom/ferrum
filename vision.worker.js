@@ -5,19 +5,39 @@ import wasm from './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.was
 ort.env.wasm.numThreads=1
 let ready
 async function load(base){
+ let received=0,last=0
+ function progress(n){
+  received+=n
+  if(Date.now()-last>300){
+   self.postMessage({received})
+   last=Date.now()
+  }
+ }
  async function bytes(path){
   const url=new URL(path,base).href
   const cache=await caches.open('ferrum-vision-v1').catch(()=>null)
   const saved=await cache?.match(url)
-  if(saved)return saved.arrayBuffer()
+  if(saved){
+   const buf=await saved.arrayBuffer()
+   progress(buf.byteLength)
+   return buf
+  }
   const response=await fetch(url)
   if(!response.ok)throw Error('download')
-  const buf=await response.arrayBuffer()
+  const reader=response.body.getReader(),chunks=[]
+  while(true){
+   const {done,value}=await reader.read()
+   if(done)break
+   chunks.push(value)
+   progress(value.byteLength)
+  }
+  const buf=await new Blob(chunks).arrayBuffer()
   if(buf.byteLength<100000)throw Error('file')
   await cache?.put(url,new Response(buf)).catch(()=>{})
   return buf
  }
  const [binary,model,labels]=await Promise.all([bytes(wasm),bytes('ai/vision.onnx'),bytes('ai/labels.bin')])
+ self.postMessage({loading:true})
  ort.env.wasm.wasmPaths={mjs:new URL(loader,base).href};ort.env.wasm.wasmBinary=binary
  const session=await ort.InferenceSession.create(model,{executionProviders:['wasm']})
  return {session,labels:new Float32Array(labels)}

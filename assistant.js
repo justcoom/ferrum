@@ -86,10 +86,16 @@ export function attachAssistant({form,getPhoto,apply}){
    if(current!==revision)return
    worker=new Worker(new URL('./vision.worker.js',import.meta.url),{type:'module'})
    worker.onerror=fail
-   timeout=setTimeout(fail,180000)
+   timeout=setTimeout(fail,300000)
    worker.onmessage=({data})=>{
     if(current!==revision)return
     if(!data)return fail()
+    if(data.received||data.loading){
+     clearTimeout(timeout)
+     timeout=setTimeout(fail,300000)
+     status.textContent=data.loading?'Анализирую фото…':'Загрузка модели · '+(data.received/1e6).toFixed(1)+' из 20,2 МБ. Оставьте окно открытым.'
+     return
+    }
     stop()
     const ranks=data.map((score,id)=>({score,id})).sort((a,b)=>b.score-a.score)
     if(ranks[0].id>=foods.length||ranks[0].score<.34){
