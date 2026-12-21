@@ -1,0 +1,12 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.zip
+.DS_Store
+hosting/
+*.tar.gz
+Ferrum-*.png
+preview.png
+wifi-preview.mjs
+.DS_Store

@@ -1,0 +1,7 @@
+import {defineConfig} from 'vite'
+import {VitePWA} from 'vite-plugin-pwa'
+export default defineConfig({base:process.env.FERRUM_BASE || '/',plugins:[VitePWA({
+ registerType:'autoUpdate',
+ manifest:{name:'Ferrum',short_name:'Ferrum',lang:'ru',theme_color:'#170e0e',background_color:'#121110',display:'standalone',icons:[{src:'icon.svg',type:'image/svg+xml',sizes:'any'},{src:'icon.png',type:'image/png',sizes:'512x512'}]},
+ workbox:{globPatterns:['**/*.{js,css,html,png,svg,woff2}'],maximumFileSizeToCacheInBytes:6000000}
+})]})
