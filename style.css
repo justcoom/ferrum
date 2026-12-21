@@ -58,3 +58,8 @@ dialog{overscroll-behavior:contain}
 body:has(dialog[open]){overflow:hidden}
 @media(max-width:360px){.week{font-size:17px;gap:4px}.week button{width:32px}.dates small{font-size:12px}}
 @media(min-width:600px){header{height:306px}}
+#analysis{padding:8px 0;text-align:left}
+#analysis>button{background:#59151b;border-color:#b04649}
+#analysis button:disabled{opacity:.65}
+#analysis p{margin:6px 0;color:#e4c8ae}
+output:not(:empty){display:block;padding:10px;border-left:3px solid #ca3648;background:#332726}

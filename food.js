@@ -1,3 +1,4 @@
+import {attachAssistant} from './assistant.js'
 export const keys=['k','p','f','c']
 const labels=['Ккал','Белки, г','Жиры, г','Углеводы, г']
 export const stats=m=>m.k+' ккал · Б '+m.p+' · Ж '+m.f+' · У '+m.c
@@ -27,8 +28,8 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  let photo=m?.photo||'',serial=0
  modal('Приём пищи',field('Что в блюде?','name',m?.name)+
  '<div id="picture"></div><label class="file">＋ Фото блюда<input type="file" accept="image/*"></label>'+
- '<div id="parts"></div>'+button('part','＋ Добавить ингредиент')+
- '<div id="manual">На всю порцию'+nutrients(m,'')+'</div><output></output>'+
+ '<section id="analysis"><small>Фото остаётся на устройстве. Первый анализ фото требует загрузки модели (~20 МБ). Состав можно указать через запятую с весом в граммах.</small><button type="button">Распознать КБЖУ</button><p role="status"></p><div></div></section><output></output><div id="parts"></div>'+button('part','＋ Добавить ингредиент')+
+ '<div id="manual">На всю порцию'+nutrients(m,'')+'</div>'+
  (i!=null?button('erase:'+i,'Удалить запись'):''),v=>{
  const parts=read()
  const result=parts.length?totals(parts):Object.fromEntries(keys.map(k=>[k,num(v[k])]))
@@ -64,8 +65,16 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  }
  function show(){
  pic.innerHTML=photo?'<img alt="Фото блюда" src="'+photo+'">'+button('clear','Удалить фото'):''
- if(photo)pic.querySelector('button').onclick=()=>{photo='';show()}
+ if(photo)pic.querySelector('button').onclick=()=>{reset();photo='';show()}
  }
+ const reset=attachAssistant({form,getPhoto:()=>photo,apply(parts){
+  if((list.children.length||[...form.querySelectorAll('#manual input')].some(x=>x.value))&&!confirm('Заменить введённые ингредиенты и КБЖУ?'))return false
+  list.replaceChildren()
+  form.querySelectorAll('#manual input').forEach(x=>x.value='')
+  parts.forEach(add)
+  update()
+  return true
+ }})
  show()
  m?.parts?.forEach(add)
  form.querySelector('[data-act=part]').onclick=()=>add().querySelector('input').focus()
@@ -74,8 +83,8 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  upload.onchange=async e=>{
  e.stopPropagation()
  if(!upload.files.length)return
- submit.disabled=upload.disabled=true
- try{photo=await thumbnail(upload.files[0]);show();error.textContent=''}
+ reset();submit.disabled=upload.disabled=true
+ try{photo=await thumbnail(upload.files[0]);reset();show();error.textContent=''}
  catch{error.textContent='Не удалось загрузить фото. Попробуйте JPEG или PNG.'}
  finally{submit.disabled=upload.disabled=false;upload.value=''}
  }
