@@ -63,3 +63,9 @@ body:has(dialog[open]){overflow:hidden}
 #analysis button:disabled{opacity:.65}
 #analysis p{margin:6px 0;color:#e4c8ae}
 output:not(:empty){display:block;padding:10px;border-left:3px solid #ca3648;background:#332726}
+#giga{margin:8px 0 16px;padding:12px;border:1px solid #8e6959;border-radius:6px;background:#281f1b}
+#giga summary{cursor:pointer;text-transform:uppercase}
+#giga a{display:block;color:#ffddbb;text-align:center;padding:12px 0 18px}
+#giga textarea{width:100%;margin-top:8px;padding:10px;font:16px system-ui;color:inherit;background:#130f0f;border:1px solid #79675a;border-radius:5px}
+#giga p{overflow-wrap:anywhere;white-space:pre-line}
+#giga .estimate button{background:#761727}

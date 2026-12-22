@@ -96,3 +96,21 @@ test('Повтор после обрыва загрузки',async({page:p,conte
  await expect(p.locator('#analysis div button').first()).toContainText('Пицца',{timeout:9000})
  expect(recovered).toBe(true)
 })
+test('GigaChat · импорт, проверка и корректировка массы',async({page:p})=>{
+ await p.goto('.')
+ await p.click('[data-act="page:1"]')
+ await p.click('[data-act="meal"]')
+ await p.click('#giga summary')
+ const reply=p.locator('#giga label textarea')
+ await reply.fill('{"parts":[{"g":-45}]}')
+ await expect(p.locator('#giga .estimate button')).toHaveCount(0)
+ await reply.fill(JSON.stringify({name:'Рис с курицей',confidence:'средняя',assumptions:'Без масла',parts:[
+  {name:'Рис',g:150,k:130,p:2.7,f:0.3,c:28},{name:'Курица',g:100,k:165,p:31,f:3.6,c:0}
+ ]}))
+ await expect(p.locator('.estimate')).toContainText('360 ккал')
+ await p.click('.estimate button')
+ await p.fill('input[name=item0-g]','100')
+ await expect(p.locator('output')).toContainText('295 ккал')
+ await p.click('form .primary')
+ await expect(p.locator('main h2').first()).toContainText('295 ккал')
+})

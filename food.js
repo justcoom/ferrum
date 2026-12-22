@@ -1,3 +1,4 @@
+import {attachGiga} from './gigachat.js'
 import {attachAssistant} from './assistant.js'
 export const keys=['k','p','f','c']
 const labels=['Ккал','Белки, г','Жиры, г','Углеводы, г']
@@ -28,7 +29,8 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  let photo=m?.photo||'',serial=0
  modal('Приём пищи',field('Что в блюде?','name',m?.name)+
  '<div id="picture"></div><label class="file">＋ Фото блюда<input type="file" accept="image/*"></label>'+
- '<section id="analysis"><small>Фото остаётся на устройстве. Первый анализ фото требует загрузки модели (~10 МБ). Состав можно указать через запятую с весом в граммах.</small><button type="button">Распознать КБЖУ</button><p role="status"></p><div></div></section><output></output><div id="parts"></div>'+button('part','＋ Добавить ингредиент')+
+ '<section id="analysis"><small>Локальный анализ оставляет фото на устройстве. Первый анализ фото требует загрузки модели (~10 МБ). Состав можно указать через запятую с весом в граммах.</small><button type="button">Распознать КБЖУ</button><p role="status"></p><div></div></section>'+
+ '<details id="giga"><summary>Разобрать в GigaChat</summary><p>Скопируйте запрос, откройте чат и приложите фото там. Вы сами выбираете, что отправить Сберу.</p><button class="copy" type="button">Скопировать запрос</button><textarea class="prompt" hidden readonly aria-label="Запрос для GigaChat"></textarea><a href="https://giga.chat/" target="_blank" rel="noopener noreferrer">Открыть GigaChat ↗</a><label>Ответ из чата<textarea maxlength="20000" rows="3" placeholder="Вставьте ответ целиком"></textarea></label><p role="status"></p><div class="estimate"></div></details><output></output><div id="parts"></div>'+button('part','＋ Добавить ингредиент')+
  '<div id="manual">На всю порцию'+nutrients(m,'')+'</div>'+
  (i!=null?button('erase:'+i,'Удалить запись'):''),v=>{
  const parts=read()
@@ -67,14 +69,16 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  pic.innerHTML=photo?'<img alt="Фото блюда" src="'+photo+'">'+button('clear','Удалить фото'):''
  if(photo)pic.querySelector('button').onclick=()=>{reset();photo='';show()}
  }
- const reset=attachAssistant({form,getPhoto:()=>photo,apply(parts){
+ function apply(parts){
   if((list.children.length||[...form.querySelectorAll('#manual input')].some(x=>x.value))&&!confirm('Заменить введённые ингредиенты и КБЖУ?'))return false
   list.replaceChildren()
   form.querySelectorAll('#manual input').forEach(x=>x.value='')
   parts.forEach(add)
   update()
   return true
- }})
+ }
+ const reset=attachAssistant({form,getPhoto:()=>photo,apply})
+ attachGiga({form,apply,reset,totals,stats,getPhoto:()=>photo})
  show()
  m?.parts?.forEach(add)
  form.querySelector('[data-act=part]').onclick=()=>add().querySelector('input').focus()
