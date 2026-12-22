@@ -1,5 +1,5 @@
 import {preview} from 'vite'
-import {analyze} from './giga.js'
+import {analyze,GigaError} from './giga.js'
 const key=process.env.GIGACHAT_CREDENTIALS?.trim()
 if(!key)throw Error('Укажите GIGACHAT_CREDENTIALS в окружении сервера.')
 const host='127.0.0.1',port=4192,origin='http://'+host+':'+port
@@ -22,7 +22,7 @@ const server=await preview({preview:{host,port,strictPort:true,cors:false},plugi
     }
     res.end(JSON.stringify(await analyze(JSON.parse(data),key)))
    }catch(err){
-    res.writeHead(502).end(JSON.stringify({error:/^GigaChat HTTP \d+$/.test(err.message)?err.message:'Ошибка анализа. Проверьте соединение и настройки API.'}))
+    res.writeHead(502).end(JSON.stringify({error:err instanceof GigaError?err.message:'Ошибка анализа. Проверьте соединение и настройки API.'}))
    }finally{busy=false}
   })
  }
