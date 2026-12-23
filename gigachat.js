@@ -38,18 +38,20 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
  const answer=box.querySelector('label textarea')
  const status=box.querySelector('[role=status]')
  const preview=box.querySelector('.estimate')
+ const importBox=box.querySelector('.chat-import')
+ const copyStatus=box.querySelector('.copy-status')
  const copy=box.querySelector('.copy')
  const manual=box.querySelector('.prompt')
  copy.onclick=async()=>{
   manual.value=mealPrompt(description.value)
   try{
    await navigator.clipboard.writeText(manual.value)
-   status.textContent='Запрос скопирован. Вставьте его в GigaChat и прикрепите фото.'
+   copyStatus.textContent='Запрос скопирован. Вставьте его в GigaChat и прикрепите фото.'
    manual.hidden=true
   }catch{
    manual.hidden=false
    manual.focus();manual.select()
-   status.textContent='Скопируйте выделенный запрос вручную.'
+   copyStatus.textContent='Скопируйте выделенный запрос вручную.'
   }
  }
  function show(raw){
@@ -109,9 +111,11 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
     status.textContent='Код удалён.'
     code.focus()
    }
-   direct.before(label,note,forget)
+   direct.before(label,note)
+   box.append(forget)
    code.value=sessionCode
   }
+  direct.className='send-photo'
   direct.after(status,preview)
   direct.onclick=async()=>{
    const photo=getPhoto(),descriptionText=description.value
@@ -120,6 +124,7 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
    if(!local&&!/^[\x21-\x7e]{16,64}$/.test(key)){status.textContent='Введите личный код Ferrum (16–64 символа, латинские буквы, цифры и знаки ASCII без пробелов).';code.focus();return}
    if(!confirm('Передать фото и описание блюда '+(local?'':'через Яндекс Облако ')+'Сберу для расчёта КБЖУ? Запрос использует лимит GigaChat API.'))return
    direct.disabled=forget.disabled=code.disabled=true
+   preview.replaceChildren()
    status.textContent='GigaChat анализирует фото…'
    try{
     const response=await fetch(endpoint,{method:'POST',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(185000),headers:{'Content-Type':'application/json',...(local?{}:{'X-Ferrum-Key':key})},body:JSON.stringify({photo,description:descriptionText})})
@@ -132,11 +137,17 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
      label.hidden=note.hidden=true
     }
     if(photo!==getPhoto()||descriptionText!==description.value){status.textContent='Блюдо изменилось. Повторите анализ.';return}
-    answer.value=JSON.stringify(data.estimate)
-    show(answer.value)
+    importBox.open=false
+    answer.value=copyStatus.textContent=''
+    show(JSON.stringify(data.estimate))
     if(!data.removed)status.textContent='Удаление фото из хранилища GigaChat не подтверждено.'
    }catch{status.textContent='Нет ответа сервера. Удаление фото не подтверждено.'}
    finally{direct.disabled=forget.disabled=code.disabled=false}
   }
+ }else importBox.open=true
+ return ()=>{
+  preview.replaceChildren()
+  answer.value=status.textContent=copyStatus.textContent=''
+  manual.hidden=true
  }
 }

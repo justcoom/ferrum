@@ -69,3 +69,9 @@ output:not(:empty){display:block;padding:10px;border-left:3px solid #ca3648;back
 #giga textarea{width:100%;margin-top:8px;padding:10px;font:16px system-ui;color:inherit;background:#130f0f;border:1px solid #79675a;border-radius:5px}
 #giga p{overflow-wrap:anywhere;white-space:pre-line}
 #giga .estimate button{background:#761727}
+#giga [hidden]{display:none!important}
+#giga .send-photo{background:#761727}
+#giga .chat-import{border-top:1px solid #73574d;padding-top:12px;margin:12px 0}
+#giga .chat-import summary{font:16px/1.4 Arial;text-transform:none;color:#dfd2c1}
+#giga p:empty{display:none}
+#giga>button:last-child{font:15px Arial;padding:8px;background:transparent;border:0;text-transform:none;color:#dfd2c1;text-decoration:underline}
