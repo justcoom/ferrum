@@ -29,7 +29,9 @@ export function parseEstimate(raw){
  confidence:['низкая','средняя','высокая'].includes(result.confidence)?result.confidence:'не указана',
  assumptions:text(result.assumptions,700)||'Допущения не указаны. Уточните вес, масло и соусы.',parts}
 }
+const codeStorage='ferrum.access.v1'
 let sessionCode=''
+try{if(typeof window!=='undefined')sessionCode=localStorage.getItem(codeStorage)||''}catch{}
 export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
  const box=form.querySelector('#giga')
  const description=form.elements.name
@@ -89,11 +91,25 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
   direct.type='button'
   direct.textContent='Отправить фото в GigaChat Pro'
   box.querySelector('summary').after(direct)
+  const forget=document.createElement('button')
+  const label=document.createElement('label'),note=document.createElement('small')
   if(!local){
-   const label=document.createElement('label')
    label.textContent='Код Ferrum · не вводите ключ Сбера'
    label.append(code)
-   direct.before(label)
+   note.textContent='После успешного анализа код сохранится на этом устройстве.'
+   forget.type='button'
+   forget.textContent='Забыть код'
+   forget.hidden=!sessionCode
+   label.hidden=note.hidden=!!sessionCode
+   forget.onclick=()=>{
+    try{localStorage.removeItem(codeStorage)}catch{status.textContent='Не удалось удалить код. Очистите данные сайта после резервного копирования.';return}
+    sessionCode=code.value=''
+    forget.hidden=true
+    label.hidden=note.hidden=false
+    status.textContent='Код удалён.'
+    code.focus()
+   }
+   direct.before(label,note,forget)
    code.value=sessionCode
   }
   direct.after(status,preview)
@@ -101,21 +117,26 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
    const photo=getPhoto(),descriptionText=description.value
    if(!photo){status.textContent='Сначала добавьте фото.';return}
    const key=code.value.trim()
-   if(!local&&!/^[a-zA-Z0-9_-]{32,64}$/.test(key)){status.textContent='Введите личный код Ferrum (32–64 символа).';code.focus();return}
+   if(!local&&!/^[a-zA-Z0-9_-]{16,64}$/.test(key)){status.textContent='Введите личный код Ferrum (16–64 символа, латинские буквы, цифры, дефис или подчёркивание).';code.focus();return}
    if(!confirm('Передать фото и описание блюда '+(local?'':'через Яндекс Облако ')+'Сберу для расчёта КБЖУ? Запрос использует лимит GigaChat API.'))return
-   direct.disabled=true
+   direct.disabled=forget.disabled=code.disabled=true
    status.textContent='GigaChat анализирует фото…'
    try{
     const response=await fetch(endpoint,{method:'POST',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(185000),headers:{'Content-Type':'application/json',...(local?{}:{'X-Ferrum-Key':key})},body:JSON.stringify({photo,description:descriptionText})})
     const data=await response.json()
     if(!response.ok){status.textContent=data.error||'Ошибка GigaChat';return}
-    if(!local)sessionCode=key
+    if(!local&&form.isConnected){
+     sessionCode=key
+     try{localStorage.setItem(codeStorage,key)}catch{forget.textContent='Забыть код текущей сессии'}
+     forget.hidden=false
+     label.hidden=note.hidden=true
+    }
     if(photo!==getPhoto()||descriptionText!==description.value){status.textContent='Блюдо изменилось. Повторите анализ.';return}
     answer.value=JSON.stringify(data.estimate)
     show(answer.value)
     if(!data.removed)status.textContent='Удаление фото из хранилища GigaChat не подтверждено.'
    }catch{status.textContent='Нет ответа сервера. Удаление фото не подтверждено.'}
-   finally{direct.disabled=false}
+   finally{direct.disabled=forget.disabled=code.disabled=false}
   }
  }
 }
