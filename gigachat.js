@@ -35,13 +35,14 @@ try{if(typeof window!=='undefined')sessionCode=localStorage.getItem(codeStorage)
 export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
  const box=form.querySelector('#giga')
  const description=form.elements.name
- const answer=box.querySelector('label textarea')
+ const answer=form.querySelector('.chat-import label textarea')
  const status=box.querySelector('[role=status]')
  const preview=box.querySelector('.estimate')
- const importBox=box.querySelector('.chat-import')
- const copyStatus=box.querySelector('.copy-status')
- const copy=box.querySelector('.copy')
- const manual=box.querySelector('.prompt')
+ const importBox=form.querySelector('.chat-import')
+ importBox.append(preview)
+ const copyStatus=form.querySelector('.copy-status')
+ const copy=form.querySelector('.copy')
+ const manual=form.querySelector('.prompt')
  copy.onclick=async()=>{
   manual.value=mealPrompt(description.value)
   try{
@@ -68,12 +69,12 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
    const use=document.createElement('button')
    use.type='button';use.textContent='Перенести в дневник'
    use.onclick=()=>{
-    if(!apply(result.parts))return
+    if(!apply(result.parts,result))return
     reset()
     if(!description.value.trim())description.value=result.name
     answer.value=''
     preview.replaceChildren()
-    box.open=false
+    importBox.open=false
     const output=form.querySelector('output')
     output.scrollIntoView({block:'center'})
    }
@@ -82,6 +83,23 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
  }
  answer.oninput=()=>show(answer.value)
  const local=location.origin==='http://127.0.0.1:4192'
+ const cloud=box.querySelector('.cloud')
+ const analysis=form.querySelector('#analysis')
+ const offline=document.createElement('small')
+ offline.textContent='Без интернета доступен анализ на устройстве.'
+ box.prepend(offline)
+ function network(){
+  offline.hidden=navigator.onLine
+  cloud.hidden=!navigator.onLine
+  if(!navigator.onLine)analysis.open=true
+ }
+ network()
+ window.addEventListener('offline',network)
+ window.addEventListener('online',network)
+ form.closest('dialog').addEventListener('close',()=>{
+  window.removeEventListener('offline',network)
+  window.removeEventListener('online',network)
+ },{once:true})
  if(local||['https://justcoom.github.io','http://localhost:4189'].includes(location.origin)){
   const endpoint=local?'/api/gigachat':'https://functions.yandexcloud.net/d4el4lviq5n3bmqih84q'
   const code=document.createElement('input')
@@ -91,8 +109,8 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
   code.setAttribute('aria-label',code.placeholder)
   const direct=document.createElement('button')
   direct.type='button'
-  direct.textContent='Отправить фото в GigaChat Pro'
-  box.querySelector('summary').after(direct)
+  direct.textContent='Распознать КБЖУ · GigaChat Pro'
+  cloud.append(direct)
   const forget=document.createElement('button')
   const label=document.createElement('label'),note=document.createElement('small')
   if(!local){
@@ -112,40 +130,58 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
     code.focus()
    }
    direct.before(label,note)
-   box.append(forget)
+   form.querySelector('.other').append(forget)
    code.value=sessionCode
   }
   direct.className='send-photo'
-  direct.after(status,preview)
+
   direct.onclick=async()=>{
+   if(form.querySelector('[type=file]').disabled)return
    const photo=getPhoto(),descriptionText=description.value
    if(!photo){status.textContent='Сначала добавьте фото.';return}
    const key=code.value.trim()
    if(!local&&!/^[\x21-\x7e]{16,64}$/.test(key)){status.textContent='Введите личный код Ferrum (16–64 символа, латинские буквы, цифры и знаки ASCII без пробелов).';code.focus();return}
    if(!confirm('Передать фото и описание блюда '+(local?'':'через Яндекс Облако ')+'Сберу для расчёта КБЖУ? Запрос использует лимит GigaChat API.'))return
-   direct.disabled=forget.disabled=code.disabled=true
+   const submit=form.querySelector('.primary')
+   reset()
+   direct.classList.remove('retry')
+   submit.disabled=direct.disabled=forget.disabled=code.disabled=true
+   direct.textContent='Анализирую фото…'
    preview.replaceChildren()
-   status.textContent='GigaChat анализирует фото…'
+   status.textContent='Проверяю состав и размер порции…'
    try{
     const response=await fetch(endpoint,{method:'POST',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(185000),headers:{'Content-Type':'application/json',...(local?{}:{'X-Ferrum-Key':key})},body:JSON.stringify({photo,description:descriptionText})})
     const data=await response.json()
     if(!response.ok){status.textContent=data.error||'Ошибка GigaChat';return}
-    if(!local&&form.isConnected){
+    if(!local&&box.isConnected&&form.closest('dialog').open){
      sessionCode=key
      try{localStorage.setItem(codeStorage,key)}catch{forget.textContent='Забыть код текущей сессии'}
      forget.hidden=false
      label.hidden=note.hidden=true
     }
-    if(photo!==getPhoto()||descriptionText!==description.value){status.textContent='Блюдо изменилось. Повторите анализ.';return}
+    if(photo!==getPhoto()||descriptionText!==description.value){status.textContent='Блюдо изменилось. Повторите анализ.'+(data.removed?'':' Удаление фото не подтверждено.');return}
     importBox.open=false
     answer.value=copyStatus.textContent=''
-    show(JSON.stringify(data.estimate))
+    if(!box.isConnected||!form.closest('dialog').open)return
+    const result=parseEstimate(JSON.stringify(data.estimate))
+    if(apply(result.parts,result)){
+     if(!description.value.trim())description.value=result.name
+     status.textContent=''
+     direct.textContent='Повторить анализ'
+     direct.classList.add('retry')
+     form.querySelector('output').scrollIntoView({block:'center'})
+    }else status.textContent='Состав оставлен без изменений.'
     if(!data.removed)status.textContent='Удаление фото из хранилища GigaChat не подтверждено.'
    }catch{status.textContent='Нет ответа сервера. Удаление фото не подтверждено.'}
-   finally{direct.disabled=forget.disabled=code.disabled=false}
+   finally{
+    submit.disabled=direct.disabled=forget.disabled=code.disabled=false
+    if(!direct.classList.contains('retry'))direct.textContent='Распознать КБЖУ · GigaChat Pro'
+   }
   }
- }else importBox.open=true
+ }else analysis.open=true
  return ()=>{
+  const send=cloud.querySelector('button')
+  if(send){send.classList.remove('retry');send.textContent='Распознать КБЖУ · GigaChat Pro'}
   preview.replaceChildren()
   answer.value=status.textContent=copyStatus.textContent=''
   manual.hidden=true
