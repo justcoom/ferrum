@@ -1,3 +1,5 @@
+import {goalCard,goalEditor,validGoals} from './goals.js'
+import {version,installUpdates,checkUpdate,deferUpdate} from './updates.js'
 import {progress,selectLift} from './progress.js'
 import {pulse,rest} from './rest.js'
 import {openMeal,keys,stats,validMeal} from './food.js'
@@ -40,10 +42,10 @@ function planner(){
 function nutrition(){
  const total=Object.fromEntries(keys.map(k=>[k,+meals().reduce((s,m)=>s+m[k],0).toFixed(1)]))
  const recent=recentMeals()
- return '<h1>Питание</h1><h2>'+stats(total)+'</h2>'+meals().map((m,i)=>button('meal:'+i,(m.photo?'<img class="thumb" alt="" src="'+m.photo+'">':'')+esc(m.name)+'<small>'+stats(m)+'</small>')).join('')+button('meal','＋ Добавить приём пищи','primary')+(recent.length?'<h2>Недавние блюда</h2>'+recent.map((m,i)=>button('again:'+i,'＋ '+esc(m.name)+'<small>'+stats(m)+'</small>')).join(''):'')
+ return '<h1>Питание</h1>'+(data.goals?'':'<h2>'+stats(total)+'</h2>')+goalCard(total,data.goals,button)+button('meal','＋ Добавить приём пищи','primary')+meals().map((m,i)=>button('meal:'+i,(m.photo?'<img class="thumb" alt="" src="'+m.photo+'">':'')+esc(m.name)+'<small>'+stats(m)+'</small>')).join('')+(recent.length?'<h2>Недавние блюда</h2>'+recent.map((m,i)=>button('again:'+i,'＋ '+esc(m.name)+'<small>'+stats(m)+'</small>')).join(''):'')
 }
 function settings(){
- return '<h1>Настройки</h1><div class="ledger"><h2>Резервная копия</h2><p>Записи хранятся на этом устройстве. Сохрани копию в «Файлы» до смены телефона или очистки данных сайта.</p>'+button('export','Сохранить копию','primary')+'<label class="file">Загрузить копию<input type="file" accept=".json,application/json"></label><small>В копию входят тренировки, вес и питание с фотографиями. Код Ferrum хранится отдельно.</small></div><div class="ledger"><h2>На экране «Домой»</h2><p>В Safari нажми «Поделиться» → «На экран Домой». Для переноса записей из браузера сохрани и загрузи копию.</p></div>'
+ return '<h1>Настройки</h1><div class="ledger"><h2>Ferrum · '+version+'</h2>'+button('update','Проверить обновления')+'<small id="updateStatus" role="status"></small></div><div class="ledger"><h2>Резервная копия</h2><p>Записи хранятся на этом устройстве. Сохрани копию в «Файлы» до смены телефона или очистки данных сайта.</p>'+button('export','Сохранить копию','primary')+'<label class="file">Загрузить копию<input type="file" accept=".json,application/json"></label><small>В копию входят тренировки, вес, цели и питание с фотографиями. Код Ferrum хранится отдельно.</small></div><div class="ledger"><h2>На экране «Домой»</h2><p>В Safari нажми «Поделиться» → «На экран Домой». Для переноса записей из браузера сохрани и загрузи копию.</p></div>'
 }
 function render(){
  document.body.dataset.page=page
@@ -93,6 +95,11 @@ document.onclick=e=>{
  if(!a)return
  const [action,arg]=a.split(':'),i=arg===undefined?undefined:+arg,w=workout()
  switch(action){
+ case 'goals':return goalEditor({data,modal,field,button,commit})
+ case 'clearGoals':return modal('Убрать цель?','Записи о еде сохранятся.',()=>commit(()=>delete data.goals),'Убрать')
+ case 'update':return checkUpdate(true)
+ case 'later':return deferUpdate()
+ case 'reload':if(!dialog.open)location.reload();return
  case 'timer':return modal('Отдых между подходами','<div class="presets">'+[30,60,90,120,180].map(t=>button('start:'+t,t+' с')).join('')+'</div>'+field('Или укажи время в секундах','seconds','90','type="number" inputmode="numeric" min="1" max="3600"')+'<small>При блокировке экрана сигнал может задержаться до возвращения в приложение.</small>',({seconds})=>{dialog.close();rest('start',+seconds)},'Начать отсчёт')
  case 'start':dialog.close();return rest(action,i)
  case 'more':case 'pause':case 'stop':return rest(action)
@@ -138,7 +145,7 @@ document.onclick=e=>{
 function valid(d){
  const map=(o,test)=>o&&o.constructor===Object&&Object.entries(o).every(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&test(v))
  const str=v=>typeof v==='string'&&v.length>0&&v.length<=100
- return d.version===1&&(d.body===undefined||map(d.body,x=>Number.isFinite(x)&&x>0&&x<1000))&&map(d.days,w=>str(w.title)&&typeof w.done==='boolean'&&Array.isArray(w.items)&&w.items.every(x=>str(x.name)&&str(x.weight)&&str(x.reps)&&Number.isInteger(x.sets)&&typeof x.done==='boolean'))&&map(d.food,list=>Array.isArray(list)&&list.every(validMeal))
+ return d.version===1&&(d.goals===undefined||validGoals(d.goals))&&(d.body===undefined||map(d.body,x=>Number.isFinite(x)&&x>0&&x<1000))&&map(d.days,w=>str(w.title)&&typeof w.done==='boolean'&&Array.isArray(w.items)&&w.items.every(x=>str(x.name)&&str(x.weight)&&str(x.reps)&&Number.isInteger(x.sets)&&typeof x.done==='boolean'))&&map(d.food,list=>Array.isArray(list)&&list.every(validMeal))
 }
 document.onchange=async e=>{
  if(!e.target.closest('main')||e.target.type!=='file'||!e.target.files.length)return
@@ -154,8 +161,4 @@ function recentMeals(){
  return [...new Set(Object.keys(data.food).sort().reverse().flatMap(d=>data.food[d].slice().reverse().map(m=>JSON.stringify(m))))].slice(0,5).map(s=>JSON.parse(s))
 }
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
- const base = import.meta.env.BASE_URL
- navigator.serviceWorker.register(base + 'sw.js', {scope:base})
-   .catch(() => notify('Офлайн-режим пока недоступен'))
-}
+installUpdates()
