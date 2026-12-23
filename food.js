@@ -1,3 +1,24 @@
+export function resize(weights,target){
+ const units=Math.round(target*10)
+ if(!Number.isSafeInteger(units)||!weights.length||units<weights.length||weights.some(x=>!Number.isFinite(x)||x<=0))return null
+ const total=weights.reduce((a,b)=>a+b,0)
+ if(!Number.isFinite(total))return null
+ const exact=weights.map(g=>g/total*units)
+ const result=exact.map(x=>Math.max(1,Math.floor(x)))
+ let rest=units-result.reduce((a,b)=>a+b,0)
+ while(rest){
+  const step=Math.sign(rest)
+  let best=-1
+  for(let i=0;i<result.length;i++){
+   if(result[i]+step<1)continue
+   if(best<0||step*(exact[i]-result[i])>step*(exact[best]-result[best]))best=i
+  }
+  if(best<0)return null
+  result[best]+=step
+  rest-=step
+ }
+ return result.map(v=>v/10)
+}
 import {attachGiga} from './gigachat.js'
 import {attachAssistant} from './assistant.js'
 export const keys=['k','p','f','c']
@@ -7,7 +28,7 @@ export const photoOK=value=>value===undefined||value===''||typeof value==='strin
 export function validMeal(m){
  const values=o=>keys.every(k=>Number.isFinite(o[k])&&o[k]>=0)
  const named=o=>typeof o.name==='string'&&o.name.trim()&&o.name.length<=100
- return named(m)&&values(m)&&photoOK(m.photo)&&(!m.parts||Array.isArray(m.parts)&&m.parts.every(o=>named(o)&&values(o)&&Number.isFinite(o.g)&&o.g>0))
+ return named(m)&&(m.grams===undefined||Number.isFinite(m.grams)&&m.grams>0)&&values(m)&&photoOK(m.photo)&&(!m.parts||Array.isArray(m.parts)&&m.parts.every(o=>named(o)&&values(o)&&Number.isFinite(o.g)&&o.g>0))
 }
 async function thumbnail(file){
  const img=new Image(),url=URL.createObjectURL(file)
@@ -31,11 +52,14 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  <div id="picture"></div>
  <label class="file meal-photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4v15H3Z"/><circle cx="12" cy="13" r="4"/></svg><span>Добавить фото</span><input type="file" accept="image/*"></label>
  ${field('Что в блюде?','name',m?.name,'placeholder="Например, паста 300 г"')}
+ <label class="mode">Как считать<select id="mealMode"><option value="auto">Автоматически</option><option value="whole">Одно блюдо</option><option value="split">По отдельности</option></select></label>
  <div id="giga"><div class="cloud"></div><p role="status"></p><div class="estimate"></div></div>
  <output aria-live="polite"></output><small class="assumptions"></small>
+ <label id="portion" hidden>Вес блюда, г<input type="text" inputmode="decimal" aria-label="Вес блюда, г" maxlength="10"><small>Вес съедобной части без костей. Пропорции сохранятся.</small></label>
  <div id="parts"></div>${button('part','＋ Добавить ингредиент','add-part')}
- <details id="manual"><summary>Ввести КБЖУ вручную</summary>На всю порцию${nutrients(m?.parts?.length?null:m,'')}</details>
+ <details id="manual"><summary>Ввести КБЖУ вручную</summary><label>Вес блюда, г (необязательно)<input id="manualGrams" inputmode="decimal" maxlength="10" value="${m?.grams??''}"></label>На всю порцию${nutrients(m?.parts?.length?null:m,'')}</details>
  <div class="other">
+ <details id="trace" hidden><summary>Запрос и ответ GigaChat</summary><small>Доступны только в этой форме до её закрытия.</small><pre></pre></details>
  <details id="analysis"><summary>Анализ на устройстве</summary><small>Фото остаётся на устройстве. Для первого запуска нужна загрузка модели (10 МБ). Можно указать продукты и вес через запятую.</small><button type="button">Распознать на устройстве</button><p role="status"></p><div></div></details>
  <details class="chat-import"><summary>Ввести ответ из чата вручную</summary><p>Скопируйте запрос, откройте чат и приложите фото там. Вы сами выбираете, что отправить Сберу.</p><button class="copy" type="button">Скопировать запрос</button><p class="copy-status" aria-live="polite"></p><textarea class="prompt" hidden readonly aria-label="Запрос для GigaChat"></textarea><a href="https://giga.chat/" target="_blank" rel="noopener noreferrer">Открыть GigaChat ↗</a><label>Ответ из чата<textarea maxlength="20000" rows="3" placeholder="Вставьте ответ целиком"></textarea></label></details>
  </div>`+
@@ -44,6 +68,7 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  if(!parts.length&&!manual.open)return
  const result=parts.length?totals(parts):Object.fromEntries(keys.map(k=>[k,num(v[k])]))
  const record={name:v.name,parts,photo,...result}
+ if(!parts.length&&manualGrams.value.trim())record.grams=num(manualGrams.value.trim())
  if(!validMeal(record))return form.querySelector('#error').textContent='Проверьте граммовку и значения КБЖУ'
  store(record)
  },'Сохранить в дневник')
@@ -53,6 +78,30 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  other.before(error,submit)
  manual.open=!!m&&!m.parts?.length
  manual.ontoggle=()=>update()
+ const portion=form.querySelector('#portion'),mass=portion.querySelector('input')
+ const manualGrams=form.querySelector('#manualGrams')
+ let reference=m?.grams?{grams:m.grams,values:m}:null
+ manualGrams.oninput=()=>{
+  const grams=num(manualGrams.value)
+  if(!reference||!Number.isFinite(grams)||grams<=0)return
+  for(const k of keys)form.elements[k].value=+((reference.values[k]*grams/reference.grams).toFixed(1))
+ }
+ function rememberPortion(){
+  const grams=num(manualGrams.value)
+  reference=grams>0&&keys.every(k=>form.elements[k].value.trim())?{grams,values:Object.fromEntries(keys.map(k=>[k,num(form.elements[k].value)]))}:null
+ }
+ manualGrams.onchange=rememberPortion
+ for(const k of keys)form.elements[k].onchange=rememberPortion
+ let basis=[]
+ mass.oninput=()=>{
+  const text=mass.value.trim()
+  const target=num(text)
+  const weights=/^\d+([.,]\d)?$/.test(text)?resize(basis,target):null
+  mass.setCustomValidity(weights?'':'Укажи положительный вес с точностью до 0,1 г.')
+  if(!weights){form.querySelector('output').textContent='Проверь вес блюда';return}
+  list.querySelectorAll('input[name$="-g"]').forEach((el,i)=>el.value=weights[i])
+  update(true)
+ }
  const num=s=>Number(s.replace(',','.'))
  function read(){
  return [...list.children].map(row=>{
@@ -63,8 +112,14 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  function totals(parts){
  return Object.fromEntries(keys.map(k=>[k,+parts.reduce((s,x)=>s+x.g*x[k]/100,0).toFixed(1)]))
  }
- function update(){
+ function update(scaling=false){
  const parts=read(),manual=form.querySelector('#manual')
+ if(scaling!==true){
+  basis=parts.map(x=>x.g)
+  portion.hidden=mass.disabled=!basis.length||basis.some(x=>!Number.isFinite(x)||x<=0)
+  mass.setCustomValidity('')
+  mass.value=portion.hidden?'':+basis.reduce((a,b)=>a+b,0).toFixed(1)
+ }
  manual.hidden=!!parts.length
  manual.querySelectorAll('input').forEach(el=>el.disabled=manual.hidden||!manual.open)
  submit.hidden=!parts.length&&!manual.open
@@ -95,6 +150,7 @@ export function openMeal({i,copy,meals,modal,field,button,store}){
  }
  function apply(parts,estimate){
   if((list.children.length||[...form.querySelectorAll('#manual input')].some(x=>x.value))&&!confirm('Заменить введённые ингредиенты и КБЖУ?'))return false
+  reference=null
   list.replaceChildren()
  manual.open=false
  form.querySelector('#analysis').open=false

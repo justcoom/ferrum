@@ -9,7 +9,7 @@ export class GigaError extends Error {
   this.status=status
  }
 }
-export async function analyze({photo,description},key,send=fetch){
+export async function analyze({photo,description,mode='auto'},key,send=fetch){
  if(!key)throw Error('Не настроен GigaChat API.')
  const prefix='data:image/jpeg;base64,'
  if(typeof photo!=='string'||!photo.startsWith(prefix)||photo.length>1500000||typeof description!=='string')throw Error('Проверьте фото и описание.')
@@ -33,21 +33,26 @@ export async function analyze({photo,description},key,send=fetch){
  file.append('file',new Blob([jpeg],{type:'image/jpeg'}),'meal.jpg')
  const {id}=await request('загрузка фото',base+'/files',bearer,file)
  if(typeof id!=='string'||!id)throw Error('Ошибка загрузки снимка.')
- let estimate,removed=false
+ const prompt=mealPrompt(description,mode)
+ let estimate,trace,removed=false
  try{
   for(const model of models){
    let result
    try{
     result=await request('анализ фото · '+model,base+'/chat/completions',{...bearer,'Content-Type':'application/json'},JSON.stringify({
      model,stream:false,temperature:0.1,max_tokens:1600,
-     messages:[{role:'user',content:mealPrompt(description),attachments:[id]}]
+     messages:[{role:'user',content:prompt,attachments:[id]}]
     }))
    }catch(e){
     if(e.status===404&&model!==models.at(-1))continue
     throw e
    }
-   try{estimate=parseEstimate(result.choices?.[0]?.message?.content)}
+   const reply=result.choices?.[0]?.message?.content
+   try{estimate=parseEstimate(reply)}
    catch{throw new GigaError('разбор ответа · '+model)}
+   trace={model,prompt,reply,usage:result.usage&&{
+    prompt_tokens:result.usage.prompt_tokens,completion_tokens:result.usage.completion_tokens,
+    precached_prompt_tokens:result.usage.precached_prompt_tokens}}
    break
   }
  }finally{
@@ -57,5 +62,5 @@ export async function analyze({photo,description},key,send=fetch){
   }catch{}
   if(!removed)console.warn('GigaChat не подтвердил удаление файла. Проверьте хранилище проекта.')
  }
- return {estimate,removed}
+ return {estimate,removed,trace}
 }

@@ -72,3 +72,19 @@ test('Удаление отправляется методом POST, даже е
  assert.deepEqual(calls.map(x=>x[1]),['POST','GET','POST','POST','POST'])
  assert.deepEqual(calls.at(-1),['/v1/files/photo/delete','POST'])
 })
+test('Гибридный режим и просмотр запроса без авторизации в выводе',async()=>{
+ const mock=async(url,{body})=>{
+  if(url.endsWith('oauth'))return Response.json({access_token:'private-bearer'})
+  if(url.endsWith('models'))return Response.json({data:[{id:'GigaChat-Pro'}]})
+  if(url.endsWith('files'))return Response.json({id:'photo'})
+  if(url.endsWith('delete'))return Response.json({deleted:true})
+  const prompt=JSON.parse(body).messages[0].content
+  assert.match(prompt,/Режим «По отдельности»/)
+  assert.match(prompt,/пасту болоньезе/)
+  return Response.json({usage:{prompt_tokens:100,completion_tokens:40},choices:[{message:{content:'{"parts":[{"name":"рис","g":150,"k":130,"p":2,"f":1,"c":28}]}'}}]})
+ }
+ const {trace}=await analyze({...meal,mode:'split'},'private-key',mock)
+ assert.equal(trace.usage.completion_tokens,40)
+ assert.match(trace.prompt,/Рис 150 г/)
+ assert.doesNotMatch(JSON.stringify(trace),/private-key|private-bearer|base64/)
+})

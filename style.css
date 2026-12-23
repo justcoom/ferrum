@@ -160,3 +160,9 @@ body[data-page="1"] .thumb{margin-right:12px}
 .meter small{font-size:14px;color:var(--bar,#f7dfca)}
 .meter.over{--bar:#ffb36a}
 .meter.met{--bar:#afd29e}
+.mode,#portion{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mode select{width:63%;font-size:16px}
+#portion{margin:12px 0;padding:10px 12px;border:1px solid #845948;border-radius:8px;background:#30231d}
+#portion input{width:42%;margin:0;text-align:right}
+#portion small{width:100%;font-size:13px}
+#trace pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 system-ui;color:#e4c8ae}
