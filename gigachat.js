@@ -29,6 +29,7 @@ export function parseEstimate(raw){
  confidence:['низкая','средняя','высокая'].includes(result.confidence)?result.confidence:'не указана',
  assumptions:text(result.assumptions,700)||'Допущения не указаны. Уточните вес, масло и соусы.',parts}
 }
+let sessionCode=''
 export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
  const box=form.querySelector('#giga')
  const description=form.elements.name
@@ -76,26 +77,44 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
   }catch(e){status.textContent=e.message}
  }
  answer.oninput=()=>show(answer.value)
- if(location.origin==='http://127.0.0.1:4192'){
+ const local=location.origin==='http://127.0.0.1:4192'
+ if(local||['https://justcoom.github.io','http://localhost:4189'].includes(location.origin)){
+  const endpoint=local?'/api/gigachat':'https://functions.yandexcloud.net/d4el4lviq5n3bmqih84q'
+  const code=document.createElement('input')
+  code.type='password'
+  code.autocomplete='off'
+  code.placeholder='Личный код Ferrum'
+  code.setAttribute('aria-label',code.placeholder)
   const direct=document.createElement('button')
   direct.type='button'
   direct.textContent='Отправить фото в GigaChat Pro'
   box.querySelector('summary').after(direct)
+  if(!local){
+   const label=document.createElement('label')
+   label.textContent='Код Ferrum · не вводите ключ Сбера'
+   label.append(code)
+   direct.before(label)
+   code.value=sessionCode
+  }
+  direct.after(status,preview)
   direct.onclick=async()=>{
    const photo=getPhoto(),descriptionText=description.value
    if(!photo){status.textContent='Сначала добавьте фото.';return}
-   if(!confirm('Передать фото и описание блюда Сберу для расчёта КБЖУ? Запрос использует лимит GigaChat API.'))return
+   const key=code.value.trim()
+   if(!local&&!/^[a-zA-Z0-9_-]{32,64}$/.test(key)){status.textContent='Введите личный код Ferrum (32–64 символа).';code.focus();return}
+   if(!confirm('Передать фото и описание блюда '+(local?'':'через Яндекс Облако ')+'Сберу для расчёта КБЖУ? Запрос использует лимит GigaChat API.'))return
    direct.disabled=true
    status.textContent='GigaChat анализирует фото…'
    try{
-    const response=await fetch('/api/gigachat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo,description:descriptionText})})
+    const response=await fetch(endpoint,{method:'POST',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(185000),headers:{'Content-Type':'application/json',...(local?{}:{'X-Ferrum-Key':key})},body:JSON.stringify({photo,description:descriptionText})})
     const data=await response.json()
     if(!response.ok){status.textContent=data.error||'Ошибка GigaChat';return}
+    if(!local)sessionCode=key
     if(photo!==getPhoto()||descriptionText!==description.value){status.textContent='Блюдо изменилось. Повторите анализ.';return}
     answer.value=JSON.stringify(data.estimate)
     show(answer.value)
     if(!data.removed)status.textContent='Удаление фото из хранилища GigaChat не подтверждено.'
-   }catch{status.textContent='Сервер недоступен. Попробуйте позже.'}
+   }catch{status.textContent='Нет ответа сервера. Удаление фото не подтверждено.'}
    finally{direct.disabled=false}
   }
  }
