@@ -166,3 +166,31 @@ body[data-page="1"] .thumb{margin-right:12px}
 #portion input{width:42%;margin:0;text-align:right}
 #portion small{width:100%;font-size:13px}
 #trace pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 system-ui;color:#e4c8ae}
+.periods,.dimensions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.periods{padding:4px;background:#100e0d;border:1px solid #5b4339;border-radius:10px}
+.periods button,.dimensions button{border:1px solid transparent;margin:0;padding:4px 1px;min-height:44px;font-size:16px;text-transform:none;background:none;color:#d9c7b5}
+.dimensions button{background:#211b18;padding-block:9px;font-size:17px}
+.dimensions small{font-size:13px}
+.dimensions{margin-bottom:14px}
+.periods button[aria-pressed=true],.dimensions button[aria-pressed=true]{color:#fff3dd;border-color:#bc5359;background:linear-gradient(120deg,#5d151b,#87222c)}
+.jump input{width:150px;min-height:44px;margin:0;padding:6px;color:#e3c7ac;font-size:16px}
+.report>small:first-child{color:#f4d8b2;font:17px Oswald;letter-spacing:.5px}
+.macros{color:#f1d0aa;font-size:15px;flex-wrap:wrap;margin:8px 0}
+#past:not(:empty){border-left:3px solid #b93947;background:#392321;padding:9px 12px;margin:0 0 12px}
+#past b{font:22px Oswald}
+#past button{margin:2px 0;text-transform:none;text-align:left;padding-left:12px}
+.ledger details[open]{max-height:270px;overflow:auto}
+.ledger details .row{padding-block:6px;border-bottom:1px solid #69503c}
+.ledger details summary{min-height:44px}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #f4c18c;outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){
+ button,.file{transition:transform .13s ease-out,filter .13s ease-out,color .15s}
+ button:active,.file:active{transform:scale(.975)}
+ dialog[open]{animation:sheet-in .2s ease-out}
+ dialog[open]::backdrop{animation:dim-in .2s ease-out}
+ nav .active:after{animation:mark-in .2s ease-out}
+ #past:not(:empty),#rest:not([hidden]),#updateNotice:not([hidden]){animation:sheet-in .18s ease-out}
+}
+@keyframes sheet-in{from{opacity:.35;translate:0 10px}to{opacity:1;translate:0 0}}
+@keyframes dim-in{from{opacity:0}to{opacity:1}}
+@keyframes mark-in{from{transform:scaleX(.25)}to{transform:scaleX(1)}}
