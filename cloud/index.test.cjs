@@ -27,7 +27,7 @@ test('Missing configuration and provider errors do not disclose secrets',async()
 })
 test('Ferrum accepts 16 to 64 characters, including existing codes',async()=>{
  for(const size of [15,16,32,64,65]){
-  const key='x'.repeat(size)
+  const key='!@#'+'x'.repeat(size-3)
   const handler=handlerFor(async()=>({removed:true}),{...env,FERRUM_ACCESS_CODE:key})
   const res=await handler({...event,headers:{...headers,'X-Ferrum-Key':key}})
   assert.equal(res.statusCode,size<16||size>64?503:200)

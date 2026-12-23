@@ -117,7 +117,7 @@ export function attachGiga({form,apply,reset,totals,stats,getPhoto}){
    const photo=getPhoto(),descriptionText=description.value
    if(!photo){status.textContent='Сначала добавьте фото.';return}
    const key=code.value.trim()
-   if(!local&&!/^[a-zA-Z0-9_-]{16,64}$/.test(key)){status.textContent='Введите личный код Ferrum (16–64 символа, латинские буквы, цифры, дефис или подчёркивание).';code.focus();return}
+   if(!local&&!/^[\x21-\x7e]{16,64}$/.test(key)){status.textContent='Введите личный код Ferrum (16–64 символа, латинские буквы, цифры и знаки ASCII без пробелов).';code.focus();return}
    if(!confirm('Передать фото и описание блюда '+(local?'':'через Яндекс Облако ')+'Сберу для расчёта КБЖУ? Запрос использует лимит GigaChat API.'))return
    direct.disabled=forget.disabled=code.disabled=true
    status.textContent='GigaChat анализирует фото…'

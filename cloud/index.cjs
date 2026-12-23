@@ -39,7 +39,7 @@ function handlerFor(analyze,env) {
     if(event.httpMethod==='OPTIONS')return reply(204)
     if(event.httpMethod!=='POST')return error(405,'Требуется POST')
     const expected=Buffer.from(env.FERRUM_ACCESS_CODE||'')
-    if(!/^[a-zA-Z0-9_-]{16,64}$/.test(expected.toString())||!env.GIGACHAT_CREDENTIALS?.trim())return error(503,'Сервис ещё не настроен')
+    if(!/^[\x21-\x7e]{16,64}$/.test(expected.toString())||!env.GIGACHAT_CREDENTIALS?.trim())return error(503,'Сервис ещё не настроен')
     const supplied=Buffer.from(String(h['x-ferrum-key']||''))
     if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return error(403,'Проверьте код Ferrum')
     if(!/^application\/json(?:;|$)/i.test(h['content-type']||''))return error(415,'Требуется JSON')
